@@ -6,5 +6,5 @@ toolchain go1.24.2
 
 require (
 	github.com/eaglebush/config v0.1.8
-	github.com/eaglebush/datainfo v0.1.0
+	github.com/eaglebush/datainfo v0.1.2
 )
