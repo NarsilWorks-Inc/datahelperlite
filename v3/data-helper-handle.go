@@ -29,6 +29,8 @@ type DataHelperHandle interface {
 	// Close the handle
 	Close() error
 	// Err retrieves the last handle error
+	//
+	// Deprecated: This will be removed soon.
 	Err() error
 }
 
@@ -67,6 +69,7 @@ func Reconnect(
 	logf func(string, ...string),
 ) func() {
 	stopCh := make(chan struct{})
+	var stopOnce sync.Once
 
 	logger := func(logType string, msg ...string) {
 		if logf != nil {
@@ -86,17 +89,26 @@ func Reconnect(
 		}
 	}
 
+	if interval <= 0 {
+		logger("ERR", "Database reconnect interval must be greater than zero")
+		return func() {
+			stopOnce.Do(func() {
+				close(stopCh)
+			})
+		}
+	}
+
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 
-		justConnected := false
 		connCount := 0
 
 		for {
 			select {
 			case <-ticker.C:
-				// Try connecting if there is no db handle
+
+				// No active database handle: try opening it.
 				if hndl.DB() == nil {
 					di := hndl.DI()
 					if di == nil {
@@ -105,38 +117,40 @@ func Reconnect(
 					}
 
 					if err := hndl.Open(di); err != nil {
-						logger("ERR", fmt.Sprintf("Database error: %s", err.Error()))
+						logger(
+							"ERR",
+							fmt.Sprintf("Database error: %s", err.Error()),
+						)
 						continue
 					}
 
-					lock()
+					// Open() already performs PingContext(), so a
+					// successful Open means the connection is usable.
 					connCount++
-					unlock()
 
-					justConnected = true
-				}
-
-				// Ping to check connection
-				if err := hndl.Ping(); err != nil {
-					logger("ERR", fmt.Sprintf("Database error: %s", err.Error()))
-
-					lock()
-					_ = hndl.Close()
-					unlock()
-
-					continue
-				}
-
-				if justConnected {
-					lock()
 					if connCount == 1 {
 						logger("INF", "Database connection successful!")
 					} else {
 						logger("INF", "Database re-connection successful!")
 					}
+
+					continue
+				}
+
+				// Existing database handle: verify it is still healthy.
+				if err := hndl.Ping(); err != nil {
+					logger(
+						"ERR",
+						fmt.Sprintf("Database error: %s", err.Error()),
+					)
+
+					// Keep this external lock only if callers use the
+					// same mutex while performing database operations.
+					lock()
+					_ = hndl.Close()
 					unlock()
 
-					justConnected = false
+					continue
 				}
 
 			case <-stopCh:
@@ -147,6 +161,8 @@ func Reconnect(
 	}()
 
 	return func() {
-		close(stopCh)
+		stopOnce.Do(func() {
+			close(stopCh)
+		})
 	}
 }
