@@ -36,9 +36,9 @@ type DataHelperHandle interface {
 
 // Errors
 var (
-	ErrHandleNoConn    error = errors.New("no connection of the object was initialized")
-	ErrHandleNoConnStr error = errors.New("connection string not set")
-	ErrHandleNoHandle  error = errors.New("no sql handle")
+	ErrHandleNoConn      error = errors.New("no connection of the object was initialized")
+	ErrHandleNoConnStr   error = errors.New("connection string not set")
+	ErrHandleNoSqlHandle error = errors.New("no sql handle")
 )
 
 // New creates new datahelper lite if the dhl parameter is null.
@@ -46,6 +46,9 @@ func NewHandle(helperId string) (DataHelperHandle, error) {
 	hnd, present := Handler[helperId]
 	if !present {
 		return nil, fmt.Errorf("'%s' helper name is invalid", helperId)
+	}
+	if hnd == nil {
+		return nil, ErrHandleNotSet
 	}
 	return hnd, nil
 }

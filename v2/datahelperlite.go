@@ -88,6 +88,7 @@ var (
 	ErrNoTx                  error = errors.New(`no transaction was initialized`)
 	ErrVarMustBeInit         error = errors.New(`variable in next parameter must be initialized`)
 	ErrNoConnStr             error = errors.New(`connection string not set`)
+	ErrHelperNotSet          error = errors.New(`helper not set`)
 )
 
 // New creates new datahelper lite if the dhl (*DataHelperLite) parameter is null.
@@ -98,6 +99,9 @@ func New(dhl DataHelperLite, helperId string) (DataHelperLite, error) {
 	ndh, present := Helper[helperId]
 	if !present {
 		return nil, fmt.Errorf("'%s' helper name is invalid", helperId)
+	}
+	if ndh == nil {
+		return nil, ErrHelperNotSet
 	}
 	return ndh.NewHelper(), nil
 }
