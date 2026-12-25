@@ -64,6 +64,8 @@ type DataHelperLite interface {
 	) (Row, error)
 	VendorStatement(key string) string // Returns a vendor-specific statement or query when present. Returns an empty string if not present
 	VendorStatements() []string        // Lists the vendor-specific statements implemented in a helper
+	VendorType(key string) string      // Returns a vendor-specific type when present. Returns an empty string if not present
+	VendorTypes() []string             // Lists the vendor-specific type implemented in a helper
 }
 
 // ReadType - read types in data retrieval
